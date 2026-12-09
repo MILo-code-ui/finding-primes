@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Search Dashboard</title>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b1020;
+  --panel: #151d32;
+  --panel2: #0f172a;
+  --text: #e8eefc;
+  --muted: #9aa9c4;
+  --accent: #7c9cff;
+  --green: #55d6a1;
+  --red: #ff7b86;
+  --line: #293653;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(
+    circle at top,
+    #1b2a4b 0,
+    #0b1020 45%
+  );
+  color: var(--text);
+  font: 15px/1.5 system-ui, Segoe UI, Arial, sans-serif;
+  padding: 28px;
+}
+
+main {
+  max-width: 1100px;
+  margin: auto;
+}
+
+.hero {
+  margin-bottom: 22px;
+}
+
+.hero h1 {
+  font-size: clamp(27px, 5vw, 42px);
+  margin: 0 0 6px;
+}
+
+.hero p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.card,
+.panel {
+  background: linear-gradient(
+    145deg,
+    var(--panel),
+    var(--panel2)
+  );
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 12px 35px #0003;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stat {
+  font-size: 25px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 20px;
+}
+
+button {
+  border: 1px solid #42557f;
+  background: #25375e;
+  color: white;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.15);
+}
+
+button.primary {
+  background: #526fd0;
+  border-color: #7891f2;
+}
+
+button.stop {
+  background: #6b2e3b;
+  border-color: #a64c5b;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.panel {
+  margin: 14px 0;
+}
+
+.panel h2 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+input {
+  min-width: 130px;
+  background: #0b1327;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 11px;
+  color: var(--text);
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 430px;
+  overflow: auto;
+  background: #080e1c;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  color: #cfe0ff;
+  margin: 10px 0 0;
+}
+
+.statusline {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.good {
+  color: var(--green);
+}
+
+.bad {
+  color: var(--red);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media(max-width:750px) {
+  body {
+    padding: 15px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header class="hero">
+  <h1>Prime Search Dashboard</h1>
+  <p>C++ search engine · exact trial division · local-only dashboard</p>
+</header>
+
+<section class="grid">
+
+  <div class="card">
+    <div class="stat-label">Search state</div>
+    <div class="stat" id="state">Loading…</div>
+  </div>
+
+  <div class="card">
+    <div class="stat-label">Saved primes</div>
+    <div class="stat" id="total">—</div>
+  </div>
+
+  <div class="card">
+    <div class="stat-label">Largest saved digit length</div>
+    <div class="stat" id="largestDigits">—</div>
+  </div>
+
+  <div class="card">
+    <div class="stat-label">Next candidate digit length</div>
+    <div class="stat" id="candidateDigits">—</div>
+  </div>
+
+</section>
+
+<section class="panel">
+
+  <h2>Search controls</h2>
+
+  <div class="controls">
+
+    <button
+      class="primary"
+      id="startBtn"
+      onclick="startSearch()">
+      ▶ Start / Resume
+    </button>
+
+    <button
+      class="stop"
+      id="stopBtn"
+      onclick="stopSearch()">
+      Ⅱ Stop and Save
+    </button>
+
+    <button onclick="refreshStatus()">
+      ↻ Refresh
+    </button>
+
+    <button onclick="showBiggest()">
+      Show Biggest Prime
+    </button>
+
+    <button onclick="showAll()">
+      Show All Saved Primes
+    </button>
+
+    <button onclick="clearOutput()">
+      Clear Display
+    </button>
+
+  </div>
+
+  <div class="statusline" id="message">
+    Connecting to the C++ program…
+  </div>
+
+</section>
+
+<section class="panel">
+
+  <h2>Find saved primes by digit length</h2>
+
+  <div class="row">
+
+    <input
+      id="digitsInput"
+      type="number"
+      min="1"
+      step="1"
+      placeholder="Digit length">
+
+    <button onclick="showLength()">
+      Search length
+    </button>
+
+  </div>
+
+</section>
+
+<section class="panel">
+
+  <h2>Output</h2>
+
+  <pre id="output">Dashboard ready.</pre>
+
+  <p class="note">
+    “Show All” may produce a very large response if your database grows.
+    The prime data is stored in prime_database.py; the next-candidate
+    checkpoint is stored separately.
+  </p>
+
+</section>
+
+<section class="panel">
+
+  <h2>Important</h2>
+
+  <p class="note">
+    Keep the C++ terminal running. Closing this browser does not stop C++.
+    Use Stop and Save to pause. If the computer is shut down or the
+    executable is terminated, progress resumes from the checkpoint next time.
+  </p>
+
+  <p class="note">
+    Exact trial division becomes extraordinarily slow for very large
+    numbers. The displayed digit length is the current candidate size,
+    not a prediction of when a prime will be found.
+  </p>
+
+</section>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+async function api(path, method = 'GET') {
+  const response = await fetch(path, {
+    method,
+    cache: 'no-store'
+  });
+
+  const text = await response.text();
+
+  let data;
+
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(text || `HTTP ${response.status}`);
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || `HTTP ${response.status}`);
+  }
+
+  return data;
+}
+
+function show(data) {
+  $('output').textContent =
+    typeof data === 'string'
+      ? data
+      : JSON.stringify(data, null, 2);
+}
+
+function message(text, ok = true) {
+  $('message').textContent = text;
+
+  $('message').className =
+    'statusline ' + (ok ? 'good' : 'bad');
+}
+
+async function startSearch() {
+  try {
+    const d = await api('/api/start', 'POST');
+
+    message(d.message);
+
+    await refreshStatus();
+  } catch (e) {
+    message(e.message, false);
+  }
+}
+
+async function stopSearch() {
+  try {
+    const d = await api('/api/stop', 'POST');
+
+    message(d.message);
+
+    await refreshStatus();
+  } catch (e) {
+    message(e.message, false);
+  }
+}
+
+async function refreshStatus() {
+  try {
+    const d = await api('/api/status');
+
+    $('state').textContent =
+      d.running ? 'RUNNING' : 'PAUSED';
+
+    $('state').className =
+      'stat ' + (d.running ? 'good' : '');
+
+    $('total').textContent =
+      Number(d.total_primes).toLocaleString();
+
+    $('largestDigits').textContent =
+      Number(d.largest_digits).toLocaleString();
+
+    $('candidateDigits').textContent =
+      Number(d.candidate_digits).toLocaleString();
+
+    if (d.error) {
+      message(d.error, false);
+    } else {
+      message(`Next candidate: ${d.candidate}`);
+    }
+
+  } catch (e) {
+    $('state').textContent = 'OFFLINE';
+
+    message(
+      'Cannot reach C++. Start overnight_prime_simulater.exe first. ' +
+      e.message,
+      false
+    );
+  }
+}
+
+async function showBiggest() {
+  try {
+    const d = await api('/api/biggest');
+
+    show(
+      d.number === null
+        ? 'No saved primes yet.'
+        : `Largest saved prime (${d.digits} digits):\n${d.number}`
+    );
+
+  } catch (e) {
+    message(e.message, false);
+  }
+}
+
+async function showAll() {
+  try {
+    const d = await api('/api/primes');
+
+    show(d);
+
+  } catch (e) {
+    message(e.message, false);
+  }
+}
+
+async function showLength() {
+  const n = Number($('digitsInput').value);
+
+  if (!Number.isSafeInteger(n) || n < 1) {
+    message(
+      'Enter a positive whole-number digit length.',
+      false
+    );
+    return;
+  }
+
+  try {
+    show(await api('/api/length/' + n));
+
+  } catch (e) {
+    message(e.message, false);
+  }
+}
+
+function clearOutput() {
+  $('output').textContent = '';
+}
+
+refreshStatus();
+
+setInterval(refreshStatus, 3000);
+</script>
+
+</body>
+</html>
