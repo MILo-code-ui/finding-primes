@@ -4,430 +4,270 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prime Search Dashboard</title>
-
+<title>Prime Search Control</title>
 <style>
 :root {
   color-scheme: dark;
-  --bg: #0b1020;
-  --panel: #151d32;
-  --text: #e8eefc;
-  --muted: #9aa9c4;
-  --accent: #7c9cff;
-  --green: #55d6a1;
-  --red: #ff7b86;
-  --line: #293653;
+  font-family: Arial, sans-serif;
+  background: #0b1020;
+  color: #e8eefc;
 }
-
 * { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  padding: 25px;
-  background: radial-gradient(circle at top, #1b2a4b, #0b1020 55%);
-  color: var(--text);
-  font: 15px/1.5 system-ui, Segoe UI, Arial, sans-serif;
+body { margin: 0; padding: 24px; }
+main { max-width: 1000px; margin: auto; }
+h1 { font-size: 36px; }
+p { color: #9aa9c4; }
+.panel {
+  background: #151d32;
+  border: 1px solid #293653;
+  border-radius: 14px;
+  padding: 20px;
+  margin: 16px 0;
 }
-
-main {
-  max-width: 1100px;
-  margin: auto;
-}
-
-header { margin-bottom: 22px; }
-
-h1 {
-  font-size: clamp(28px, 5vw, 42px);
-  margin: 0 0 6px;
-}
-
-h2 { font-size: 19px; }
-p { color: var(--muted); }
-
 .grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
-  margin: 18px 0;
 }
-
-.card, .panel {
-  background: linear-gradient(145deg, #151d32, #0f172a);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 18px;
-  box-shadow: 0 12px 35px #0003;
-}
-
-.panel { margin: 14px 0; }
-
-.stat-label {
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .stat {
   font-size: 25px;
-  font-weight: 700;
+  font-weight: bold;
   overflow-wrap: anywhere;
 }
-
-.controls, .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
-
-.controls { margin: 12px 0; }
-
-button {
-  border: 1px solid #42557f;
-  background: #25375e;
-  color: white;
-  padding: 11px 16px;
-  border-radius: 10px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-button:hover { filter: brightness(1.15); }
-
-button.primary {
-  background: #526fd0;
-  border-color: #7891f2;
-}
-
-input {
-  min-width: 130px;
-  background: #0b1327;
-  border: 1px solid var(--line);
+.muted { color: #9aa9c4; font-size: 13px; }
+button, input {
+  padding: 12px;
   border-radius: 9px;
-  padding: 11px;
+  border: 1px solid #42557f;
+  margin: 5px;
+}
+button {
+  background: #304b85;
+  color: white;
+  cursor: pointer;
+  font-weight: bold;
+}
+button:hover { filter: brightness(1.2); }
+input {
+  background: #080e1c;
   color: white;
 }
-
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 430px;
   overflow: auto;
+  max-height: 450px;
   background: #080e1c;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 14px;
-  color: #cfe0ff;
+  padding: 15px;
+  border-radius: 9px;
 }
-
-.statusline {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 8px;
-}
-
-.good { color: var(--green); }
-.bad { color: var(--red); }
-
-@media(max-width:750px) {
-  body { padding: 15px; }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.good { color: #55d6a1; }
+.bad { color: #ff7b86; }
+@media(max-width:650px) {
+  .grid { grid-template-columns: 1fr; }
 }
 </style>
 </head>
 
 <body>
 <main>
-
-<header>
-  <h1>Prime Search Dashboard</h1>
-  <p>Public read-only dashboard · GitHub database viewer</p>
-</header>
+<h1>Prime Search Control</h1>
+<p>GitHub Pages dashboard connected to your local C++ engine.</p>
 
 <section class="grid">
-  <div class="card">
-    <div class="stat-label">Dashboard status</div>
-    <div class="stat" id="state">Loading...</div>
+  <div class="panel">
+    <div class="muted">Connection</div>
+    <div class="stat" id="connection">Checking...</div>
   </div>
-
-  <div class="card">
-    <div class="stat-label">Saved primes</div>
+  <div class="panel">
+    <div class="muted">Search state</div>
+    <div class="stat" id="state">—</div>
+  </div>
+  <div class="panel">
+    <div class="muted">Saved primes</div>
     <div class="stat" id="total">—</div>
   </div>
-
-  <div class="card">
-    <div class="stat-label">Largest digit length</div>
-    <div class="stat" id="largestDigits">—</div>
+  <div class="panel">
+    <div class="muted">Largest prime digit length</div>
+    <div class="stat" id="largest">—</div>
   </div>
-
-  <div class="card">
-    <div class="stat-label">Checkpoint</div>
-    <div class="stat" id="checkpoint">—</div>
+  <div class="panel">
+    <div class="muted">Candidate digit length</div>
+    <div class="stat" id="candidateDigits">—</div>
   </div>
-</section>
-
-<section class="panel">
-  <h2>Database controls</h2>
-
-  <div class="controls">
-    <button class="primary" onclick="refreshData()">↻ Refresh Data</button>
-    <button onclick="showBiggest()">Show Biggest Prime</button>
-    <button onclick="showAll()">Show First 1000 Primes</button>
-    <button onclick="clearOutput()">Clear Display</button>
-  </div>
-
-  <div class="statusline" id="message">
-    Connecting to GitHub...
+  <div class="panel">
+    <div class="muted">Current candidate</div>
+    <div class="stat" id="candidate">—</div>
   </div>
 </section>
 
 <section class="panel">
-  <h2>Search by digit length</h2>
+  <h2>Search controls</h2>
+  <button onclick="startSearch()">▶ Start / Resume</button>
+  <button onclick="stopSearch()">Ⅱ Stop and Save</button>
+  <button onclick="refresh()">↻ Refresh</button>
+  <button onclick="showBiggest()">Show Biggest Prime</button>
+  <button onclick="showPrimes()">Show Saved Primes</button>
+  <p id="message">Connecting...</p>
+</section>
 
-  <div class="row">
-    <input
-      id="digitsInput"
-      type="number"
-      min="1"
-      step="1"
-      placeholder="Digit length">
-
-    <button onclick="showLength()">Search</button>
-  </div>
+<section class="panel">
+  <h2>Find primes by digit length</h2>
+  <input id="digits" type="number" min="1" placeholder="Digit length">
+  <button onclick="showLength()">Search</button>
 </section>
 
 <section class="panel">
   <h2>Output</h2>
-  <pre id="output">Dashboard ready.</pre>
+  <pre id="output">Waiting for C++...</pre>
 </section>
 
 <section class="panel">
-  <h2>About this dashboard</h2>
-
-  <p>
-    This public dashboard reads the prime database and checkpoint
-    stored in this GitHub repository. It is read-only.
-  </p>
-
-  <p>
-    The C++ search engine runs separately on your computer.
-    GitHub Pages cannot run a C++ executable.
-  </p>
-
-  <p>
-    New primes appear here after the database is updated and committed
-    to GitHub.
+  <h2>Connection settings</h2>
+  <p>Local C++ address:</p>
+  <input id="server" value="http://127.0.0.1:8765"
+         style="width:min(100%,400px)">
+  <button onclick="refresh()">Connect</button>
+  <p class="muted">
+    This page must be allowed to access your local server by your
+    browser's security rules. GitHub Pages cannot run C++ itself.
   </p>
 </section>
-
 </main>
 
 <script>
 "use strict";
 
-const DATABASE_URL =
-  "https://raw.githubusercontent.com/MILo-code-ui/finding-primes/main/prime_database.py";
-
-const CHECKPOINT_URL =
-  "https://raw.githubusercontent.com/MILo-code-ui/finding-primes/main/prime_checkpoint.dat";
-
 const $ = id => document.getElementById(id);
 
-let primesByLength = {};
-let allPrimes = [];
-let checkpoint = "Unavailable";
-
-function setMessage(text, good = true) {
-  $("message").textContent = text;
-  $("message").className =
-    "statusline " + (good ? "good" : "bad");
+function baseURL() {
+  return $("server").value.trim().replace(/\/+$/, "");
 }
 
-function show(text) {
+async function api(path, method = "GET") {
+  const response = await fetch(baseURL() + path, {
+    method,
+    cache: "no-store"
+  });
+
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status);
+  }
+
+  return response.json();
+}
+
+function message(text, good = true) {
+  $("message").textContent = text;
+  $("message").className = good ? "good" : "bad";
+}
+
+function output(text) {
   $("output").textContent = text;
 }
 
-// Parse the Python database without executing Python.
-function parseDatabase(source) {
-  const groups = {};
-
-  const groupRegex =
-    /^\s*(\d+)\s*:\s*\[([\s\S]*?)^\s*\]/gm;
-
-  let match;
-
-  while ((match = groupRegex.exec(source)) !== null) {
-    const digits = Number(match[1]);
-    const values = [];
-
-    const valueRegex = /["'](\d+)["']/g;
-    let item;
-
-    while ((item = valueRegex.exec(match[2])) !== null) {
-      const value = item[1];
-
-      if (value.length === digits) {
-        values.push(value);
-      }
-    }
-
-    groups[digits] = values;
-  }
-
-  return groups;
-}
-
-function refreshDisplay() {
-  allPrimes = [];
-
-  const digitGroups =
-    Object.keys(primesByLength).map(Number).sort((a, b) => a - b);
-
-  for (const digits of digitGroups) {
-    for (const value of primesByLength[digits]) {
-      allPrimes.push({ digits, value });
-    }
-  }
-
-  const largestDigits = allPrimes.length
-    ? allPrimes[allPrimes.length - 1].digits
-    : 0;
-
-  $("state").textContent = "ONLINE";
-  $("state").className = "stat good";
-
-  $("total").textContent =
-    allPrimes.length.toLocaleString();
-
-  $("largestDigits").textContent =
-    largestDigits.toLocaleString();
-
-  $("checkpoint").textContent = checkpoint;
-}
-
-async function getText(url) {
-  const response = await fetch(
-    url + "?cache=" + Date.now(),
-    { cache: "no-store" }
-  );
-
-  if (!response.ok) {
-    throw new Error("HTTP " + response.status + " while loading " + url);
-  }
-
-  return response.text();
-}
-
-async function refreshData() {
-  $("state").textContent = "Loading...";
-  setMessage("Downloading database and checkpoint from GitHub...");
-
+async function refresh() {
   try {
-    const [databaseText, checkpointText] = await Promise.all([
-      getText(DATABASE_URL),
-      getText(CHECKPOINT_URL)
-    ]);
+    const data = await api("/api/status");
 
-    const parsed = parseDatabase(databaseText);
+    $("connection").textContent = "CONNECTED";
+    $("connection").className = "stat good";
 
-    const loaded = Object.values(parsed)
-      .reduce((sum, arr) => sum + arr.length, 0);
+    $("state").textContent =
+      data.running ? "RUNNING" : "PAUSED";
 
-    if (loaded === 0) {
-      throw new Error(
-        "Database loaded but no prime entries were parsed. Check the Python file format."
-      );
-    }
+    $("state").className =
+      "stat " + (data.running ? "good" : "");
 
-    primesByLength = parsed;
-    checkpoint = checkpointText.trim() || "Empty";
+    $("total").textContent =
+      Number(data.total_primes).toLocaleString();
 
-    refreshDisplay();
+    $("largest").textContent =
+      Number(data.largest_digits).toLocaleString();
 
-    setMessage(
-      "Loaded " + allPrimes.length.toLocaleString() +
-      " saved primes from GitHub."
-    );
+    $("candidateDigits").textContent =
+      Number(data.candidate_digits).toLocaleString();
 
-    show(
-      "Database loaded successfully.\n" +
-      "Saved primes: " + allPrimes.length.toLocaleString() + "\n" +
-      "Largest digit length: " +
-      allPrimes[allPrimes.length - 1].digits + "\n" +
-      "Checkpoint: " + checkpoint
+    $("candidate").textContent = data.candidate;
+
+    message(
+      data.error || "Connected to the C++ search engine."
     );
 
   } catch (error) {
-    $("state").textContent = "ERROR";
-    $("state").className = "stat bad";
-
-    setMessage(
-      "Could not load GitHub data: " + error.message,
+    $("connection").textContent = "OFFLINE";
+    $("connection").className = "stat bad";
+    $("state").textContent = "—";
+    message(
+      "Cannot connect: " + error.message +
+      ". Start overnight_prime_simulater.exe.",
       false
     );
+  }
+}
 
-    show(
-      "Unable to load data.\n\n" +
-      error.message +
-      "\n\nCheck that prime_database.py and prime_checkpoint.dat exist on the main branch."
+async function startSearch() {
+  try {
+    const data = await api("/api/start", "POST");
+    message(data.message);
+    await refresh();
+  } catch (error) {
+    message("Could not start: " + error.message, false);
+  }
+}
+
+async function stopSearch() {
+  try {
+    const data = await api("/api/stop", "POST");
+    message(data.message);
+    await refresh();
+  } catch (error) {
+    message("Could not stop: " + error.message, false);
+  }
+}
+
+async function showBiggest() {
+  try {
+    const data = await api("/api/biggest");
+
+    output(
+      data.number === null
+        ? "No saved primes yet."
+        : "Largest saved prime (" + data.digits +
+          " digits):\n\n" + data.number
     );
+  } catch (error) {
+    message(error.message, false);
   }
 }
 
-function showBiggest() {
-  if (!allPrimes.length) {
-    show("No saved primes loaded.");
-    return;
+async function showPrimes() {
+  try {
+    const data = await api("/api/primes");
+    output(JSON.stringify(data, null, 2));
+  } catch (error) {
+    message(error.message, false);
   }
-
-  const p = allPrimes[allPrimes.length - 1];
-
-  show(
-    "Largest saved prime (" + p.digits + " digits):\n\n" +
-    p.value
-  );
 }
 
-function showAll() {
-  if (!allPrimes.length) {
-    show("No saved primes loaded.");
-    return;
-  }
-
-  const list = allPrimes.slice(0, 1000);
-
-  show(
-    "Showing " + list.length + " of " +
-    allPrimes.length.toLocaleString() +
-    " saved primes (maximum 1,000):\n\n" +
-    list.map(p => p.value).join("\n")
-  );
-}
-
-function showLength() {
-  const digits = Number($("digitsInput").value);
+async function showLength() {
+  const digits = Number($("digits").value);
 
   if (!Number.isSafeInteger(digits) || digits < 1) {
-    setMessage("Enter a positive whole-number digit length.", false);
+    message("Enter a valid positive digit length.", false);
     return;
   }
 
-  const matches = primesByLength[digits] || [];
-
-  show(
-    matches.length
-      ? "Found " + matches.length +
-        " prime(s) with " + digits + " digit(s):\n\n" +
-        matches.join("\n")
-      : "No saved primes with " + digits + " digit(s)."
-  );
+  try {
+    const data = await api("/api/length/" + digits);
+    output(JSON.stringify(data, null, 2));
+  } catch (error) {
+    message(error.message, false);
+  }
 }
 
-function clearOutput() {
-  show("");
-}
-
-refreshData();
+refresh();
+setInterval(refresh, 3000);
 </script>
-
 </body>
 </html>
