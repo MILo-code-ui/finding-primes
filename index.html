@@ -42,7 +42,6 @@ h1 {
 }
 
 h2 { font-size: 19px; }
-
 p { color: var(--muted); }
 
 .grid {
@@ -223,6 +222,8 @@ pre {
 </main>
 
 <script>
+"use strict";
+
 const DATABASE_URL =
   "https://raw.githubusercontent.com/MILo-code-ui/finding-primes/main/prime_database.py";
 
@@ -237,72 +238,58 @@ let checkpoint = "Unavailable";
 
 function setMessage(text, good = true) {
   $("message").textContent = text;
-  $("message").className = "statusline " + (good ? "good" : "bad");
+  $("message").className =
+    "statusline " + (good ? "good" : "bad");
 }
 
 function show(text) {
   $("output").textContent = text;
 }
 
+// Parse the Python database without executing Python.
 function parseDatabase(source) {
-  const result = {};
+  const groups = {};
 
-  // Match digit groups such as:
-  // 1: [
-  //   "2",
-  //   "3",
-  // ],
   const groupRegex =
-    /(?:^|\n)\s*(\d+)\s*:\s*\[([\s\S]*?)\]/g;
+    /^\s*(\d+)\s*:\s*\[([\s\S]*?)^\s*\]/gm;
 
   let match;
 
   while ((match = groupRegex.exec(source)) !== null) {
     const digits = Number(match[1]);
-    const contents = match[2];
+    const values = [];
 
-    const numberRegex = /"(\d+)"|'(\d+)'/g;
-    const numbers = [];
-    let numberMatch;
+    const valueRegex = /["'](\d+)["']/g;
+    let item;
 
-    while ((numberMatch = numberRegex.exec(contents)) !== null) {
-      numbers.push(numberMatch[1] || numberMatch[2]);
+    while ((item = valueRegex.exec(match[2])) !== null) {
+      const value = item[1];
+
+      if (value.length === digits) {
+        values.push(value);
+      }
     }
 
-    result[digits] = numbers;
+    groups[digits] = values;
   }
 
-  return result;
+  return groups;
 }
 
 function refreshDisplay() {
   allPrimes = [];
 
-  for (const digits of Object.keys(primesByLength)) {
-    const values = primesByLength[digits];
+  const digitGroups =
+    Object.keys(primesByLength).map(Number).sort((a, b) => a - b);
 
-    for (const value of values) {
-      allPrimes.push({
-        digits: Number(digits),
-        value: value
-      });
+  for (const digits of digitGroups) {
+    for (const value of primesByLength[digits]) {
+      allPrimes.push({ digits, value });
     }
   }
 
-  allPrimes.sort((a, b) => {
-    if (a.digits !== b.digits) {
-      return a.digits - b.digits;
-    }
-
-    if (a.value.length !== b.value.length) {
-      return a.value.length - b.value.length;
-    }
-
-    return a.value.localeCompare(b.value);
-  });
-
   const largestDigits = allPrimes.length
-    ? Math.max(...allPrimes.map(p => p.digits))
+    ? allPrimes[allPrimes.length - 1].digits
     : 0;
 
   $("state").textContent = "ONLINE";
@@ -317,34 +304,41 @@ function refreshDisplay() {
   $("checkpoint").textContent = checkpoint;
 }
 
+async function getText(url) {
+  const response = await fetch(
+    url + "?cache=" + Date.now(),
+    { cache: "no-store" }
+  );
+
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status + " while loading " + url);
+  }
+
+  return response.text();
+}
+
 async function refreshData() {
   $("state").textContent = "Loading...";
+  setMessage("Downloading database and checkpoint from GitHub...");
 
   try {
-    const cacheBuster = "?t=" + Date.now();
+    const [databaseText, checkpointText] = await Promise.all([
+      getText(DATABASE_URL),
+      getText(CHECKPOINT_URL)
+    ]);
 
-    const [databaseResponse, checkpointResponse] =
-      await Promise.all([
-        fetch(DATABASE_URL + cacheBuster, { cache: "no-store" }),
-        fetch(CHECKPOINT_URL + cacheBuster, { cache: "no-store" })
-      ]);
+    const parsed = parseDatabase(databaseText);
 
-    if (!databaseResponse.ok) {
+    const loaded = Object.values(parsed)
+      .reduce((sum, arr) => sum + arr.length, 0);
+
+    if (loaded === 0) {
       throw new Error(
-        "Database HTTP error: " + databaseResponse.status
+        "Database loaded but no prime entries were parsed. Check the Python file format."
       );
     }
 
-    if (!checkpointResponse.ok) {
-      throw new Error(
-        "Checkpoint HTTP error: " + checkpointResponse.status
-      );
-    }
-
-    const databaseText = await databaseResponse.text();
-    const checkpointText = await checkpointResponse.text();
-
-    primesByLength = parseDatabase(databaseText);
+    primesByLength = parsed;
     checkpoint = checkpointText.trim() || "Empty";
 
     refreshDisplay();
@@ -352,6 +346,14 @@ async function refreshData() {
     setMessage(
       "Loaded " + allPrimes.length.toLocaleString() +
       " saved primes from GitHub."
+    );
+
+    show(
+      "Database loaded successfully.\n" +
+      "Saved primes: " + allPrimes.length.toLocaleString() + "\n" +
+      "Largest digit length: " +
+      allPrimes[allPrimes.length - 1].digits + "\n" +
+      "Checkpoint: " + checkpoint
     );
 
   } catch (error) {
@@ -364,42 +366,40 @@ async function refreshData() {
     );
 
     show(
-      "Error loading the database.\n\n" +
+      "Unable to load data.\n\n" +
       error.message +
-      "\n\nCheck that prime_database.py and " +
-      "prime_checkpoint.dat exist in the main branch."
+      "\n\nCheck that prime_database.py and prime_checkpoint.dat exist on the main branch."
     );
   }
 }
 
 function showBiggest() {
-  if (allPrimes.length === 0) {
-    show("No saved primes were loaded.");
+  if (!allPrimes.length) {
+    show("No saved primes loaded.");
     return;
   }
 
-  const biggest = allPrimes[allPrimes.length - 1];
+  const p = allPrimes[allPrimes.length - 1];
 
   show(
-    "Largest saved prime (" + biggest.digits + " digits):\n\n" +
-    biggest.value
+    "Largest saved prime (" + p.digits + " digits):\n\n" +
+    p.value
   );
 }
 
 function showAll() {
-  if (allPrimes.length === 0) {
-    show("No saved primes were loaded.");
+  if (!allPrimes.length) {
+    show("No saved primes loaded.");
     return;
   }
 
-  const limit = 1000;
-  const displayed = allPrimes.slice(0, limit);
+  const list = allPrimes.slice(0, 1000);
 
   show(
-    "Showing " + displayed.length + " of " +
+    "Showing " + list.length + " of " +
     allPrimes.length.toLocaleString() +
-    " saved primes (maximum 1,000 shown here):\n\n" +
-    displayed.map(p => p.value).join("\n")
+    " saved primes (maximum 1,000):\n\n" +
+    list.map(p => p.value).join("\n")
   );
 }
 
@@ -413,20 +413,17 @@ function showLength() {
 
   const matches = primesByLength[digits] || [];
 
-  if (matches.length === 0) {
-    show("No saved primes with " + digits + " digit(s).");
-    return;
-  }
-
   show(
-    "Found " + matches.length +
-    " saved prime(s) with " + digits + " digit(s):\n\n" +
-    matches.join("\n")
+    matches.length
+      ? "Found " + matches.length +
+        " prime(s) with " + digits + " digit(s):\n\n" +
+        matches.join("\n")
+      : "No saved primes with " + digits + " digit(s)."
   );
 }
 
 function clearOutput() {
-  $("output").textContent = "";
+  show("");
 }
 
 refreshData();
