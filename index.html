@@ -1,15 +1,16 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1020">
-<title>Prime Search · Live Dashboard</title>
+<title>Prime Search Dashboard</title>
+
 <style>
 :root {
   color-scheme: dark;
-  font-family: Inter, system-ui, Segoe UI, Arial, sans-serif;
+  font-family: Arial, sans-serif;
   background: #0b1020;
   color: #e8eefc;
 }
@@ -17,22 +18,23 @@
 body {
   margin: 0;
   padding: 24px;
-  background: radial-gradient(ellipse at top, #1b2b4b, #0b1020 55%);
+  background: radial-gradient(ellipse at top, #1b2b4b, #0b1020 60%);
 }
-main { max-width: 1050px; margin: auto; }
-.hero {
+main { max-width: 1100px; margin: auto; }
+header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
   flex-wrap: wrap;
+  gap: 15px;
 }
-h1 { font-size: clamp(28px, 5vw, 42px); margin: 0 0 6px; }
+h1 { font-size: clamp(28px, 5vw, 42px); margin-bottom: 5px; }
+h2 { margin-top: 0; }
 .muted { color: #9aa9c4; }
 .panel {
   background: #151d32;
   border: 1px solid #293653;
-  border-radius: 16px;
+  border-radius: 15px;
   padding: 20px;
   margin: 16px 0;
   min-width: 0;
@@ -43,39 +45,50 @@ h1 { font-size: clamp(28px, 5vw, 42px); margin: 0 0 6px; }
   gap: 12px;
   margin-top: 20px;
 }
-.label { font-size: 13px; color: #9aa9c4; }
+.label { color: #9aa9c4; font-size: 13px; }
 .value {
-  font-size: clamp(21px, 3vw, 30px);
-  font-weight: 750;
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: bold;
   overflow-wrap: anywhere;
-  margin-top: 6px;
+  margin-top: 7px;
 }
-button, a.button {
+button, .button {
   display: inline-block;
   border: 1px solid #526da8;
   background: #304b85;
   color: white;
   padding: 11px 15px;
-  border-radius: 10px;
+  border-radius: 9px;
   text-decoration: none;
-  font-weight: 700;
   cursor: pointer;
+  font-weight: bold;
 }
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 360px;
   overflow: auto;
+  max-height: 350px;
   background: #080e1c;
+  padding: 15px;
   border-radius: 10px;
-  padding: 14px;
 }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+th, td {
+  padding: 12px;
+  border-bottom: 1px solid #293653;
+  text-align: left;
+}
+th { color: #9aa9c4; }
 .good { color: #55d6a1; }
 .bad { color: #ff7b86; }
 .small { font-size: 13px; }
 @media(max-width:700px) {
-  body { padding: 14px; }
-  .grid { grid-template-columns: 1fr 1fr; }
+  body { padding: 13px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media(max-width:430px) {
   .grid { grid-template-columns: 1fr; }
@@ -86,41 +99,39 @@ pre {
 <body>
 <main>
 
-<header class="hero">
+<header>
   <div>
     <h1>Prime Search</h1>
-    <div class="muted">
-      GitHub Actions · C++ engine · saved checkpoint dashboard
-    </div>
+    <div class="muted">C++ search · GitHub Actions · Prime database</div>
   </div>
 
   <a class="button"
-     href="https://github.com/MILo-code-ui/finding-primes/actions/workflows/prime-search.yml"
+     href="https://github.com/MILo-code-ui/finding-primes/actions"
      target="_blank"
      rel="noopener">
-    Open Actions
+    Open GitHub Actions
   </a>
 </header>
 
 <section class="grid" aria-live="polite">
 
   <div class="panel">
-    <div class="label">Dashboard connection</div>
-    <div class="value" id="connection">Loading…</div>
+    <div class="label">Website data</div>
+    <div class="value" id="connection">Loading...</div>
   </div>
 
   <div class="panel">
-    <div class="label">Saved primes</div>
+    <div class="label">Total saved primes</div>
     <div class="value" id="total">—</div>
   </div>
 
   <div class="panel">
-    <div class="label">Largest prime · digits</div>
+    <div class="label">Largest prime digits</div>
     <div class="value" id="largestDigits">—</div>
   </div>
 
   <div class="panel">
-    <div class="label">Next candidate · digits</div>
+    <div class="label">Next candidate digits</div>
     <div class="value" id="candidateDigits">—</div>
   </div>
 
@@ -130,46 +141,48 @@ pre {
   </div>
 
   <div class="panel">
-    <div class="label">Last data update</div>
-    <div class="value" id="updated" style="font-size:18px">—</div>
+    <div class="label">Last update (UTC)</div>
+    <div class="value small" id="updated">—</div>
   </div>
 
 </section>
 
 <section class="panel">
-  <h2>Largest saved prime</h2>
-
-  <pre id="largestPrime">
-Waiting for the first workflow update…
-  </pre>
-
+  <h2>Biggest saved prime</h2>
+  <pre id="biggest">Loading prime_status.json...</pre>
   <p class="small muted">
-    This page reads prime_status.json, which the workflow
-    regenerates and commits together with prime_database.py
-    and prime_checkpoint.dat. The page refreshes automatically.
+    Source: prime_status.json
   </p>
-
-  <button id="refresh">Refresh now</button>
-  <span id="message" class="small muted" role="status">
-    Connecting…
-  </span>
 </section>
 
 <section class="panel">
-  <h2>How this dashboard works</h2>
-
-  <p class="muted">
-    GitHub Pages serves this page and the latest saved status.
-    It cannot directly start or control the C++ process.
-    Use the Open Actions link to start a run manually;
-    successful runs request the next run automatically.
+  <h2>Saved primes by digit length</h2>
+  <p class="muted small">
+    Counts are calculated from primes_by_length in prime_database.py.
   </p>
 
+  <table>
+    <thead>
+      <tr>
+        <th>Digit length</th>
+        <th>Number of primes</th>
+      </tr>
+    </thead>
+    <tbody id="lengthRows">
+      <tr><td colspan="2">Loading database statistics...</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Refresh</h2>
+  <button id="refreshButton">Refresh now</button>
+  <span id="message" class="small muted" role="status">
+    Connecting...
+  </span>
   <p class="small muted">
-    Each Actions run is temporary and saves a checkpoint
-    before ending. GitHub may delay or limit runs.
-    The current C++ program uses exact trial division,
-    which becomes impractical for very large candidates.
+    The dashboard checks GitHub Pages every 15 seconds.
+    New commits may take a little time to become visible.
   </p>
 </section>
 
@@ -179,44 +192,91 @@ Waiting for the first workflow update…
 "use strict";
 
 const $ = id => document.getElementById(id);
-const statusUrl = "./prime_status.json";
 
-function pretty(value) {
+const statusURL = "./prime_status.json";
+const lengthsURL = "./prime_lengths.json";
+
+function formatNumber(value) {
   return Number(value || 0).toLocaleString();
 }
 
-async function refresh() {
-  try {
-    const response = await fetch(
-      statusUrl + "?t=" + Date.now(),
-      { cache: "no-store" }
-    );
+async function getJSON(url) {
+  const response = await fetch(
+    url + "?cache=" + Date.now(),
+    { cache: "no-store" }
+  );
 
-    if (!response.ok) {
-      throw new Error(
-        "Status file not published yet (HTTP " +
-        response.status + ")"
-      );
+  if (!response.ok) {
+    throw new Error(url + " returned HTTP " + response.status);
+  }
+
+  return response.json();
+}
+
+async function refreshDashboard() {
+  $("message").textContent = "Updating...";
+  $("connection").textContent = "Loading...";
+
+  try {
+    // Biggest prime and current candidate come from prime_status.json.
+    const status = await getJSON(statusURL);
+
+    $("biggest").textContent = status.largest_prime
+      ? status.largest_prime +
+        "\n\nDigits: " + formatNumber(status.largest_digits)
+      : "No saved prime yet.";
+
+    $("largestDigits").textContent =
+      formatNumber(status.largest_digits);
+
+    $("candidate").textContent =
+      status.candidate || "—";
+
+    $("candidateDigits").textContent =
+      formatNumber(status.candidate_digits);
+
+    $("updated").textContent =
+      status.updated_at || "—";
+
+    // Length counts come from prime_database.py through
+    // prime_lengths.json, generated by GitHub Actions.
+    const lengths = await getJSON(lengthsURL);
+
+    $("total").textContent =
+      formatNumber(lengths.total_primes);
+
+    const rows = $("lengthRows");
+    rows.replaceChildren();
+
+    for (const item of lengths.lengths || []) {
+      const tr = document.createElement("tr");
+      const digitCell = document.createElement("td");
+      const countCell = document.createElement("td");
+
+      digitCell.textContent =
+        formatNumber(item.digits);
+
+      countCell.textContent =
+        formatNumber(item.count);
+
+      tr.append(digitCell, countCell);
+      rows.appendChild(tr);
     }
 
-    const d = await response.json();
+    if (!rows.children.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 2;
+      td.textContent = "No primes in the database yet.";
+      tr.appendChild(td);
+      rows.appendChild(tr);
+    }
 
     $("connection").textContent = "CONNECTED";
     $("connection").className = "value good";
 
-    $("total").textContent = pretty(d.total_primes);
-    $("largestDigits").textContent = pretty(d.largest_digits);
-    $("candidateDigits").textContent = pretty(d.candidate_digits);
-
-    $("candidate").textContent = d.candidate || "—";
-    $("updated").textContent = d.updated_at || "—";
-
-    $("largestPrime").textContent = d.largest_prime
-      ? d.largest_prime + "\n\nDigits: " + d.largest_digits
-      : "No prime has been saved yet.";
-
     $("message").textContent =
-      "Updated from the latest committed workflow data.";
+      "Both data files loaded successfully.";
 
     $("message").className = "small good";
 
@@ -229,10 +289,13 @@ async function refresh() {
   }
 }
 
-$("refresh").addEventListener("click", refresh);
+$("refreshButton").addEventListener(
+  "click",
+  refreshDashboard
+);
 
-refresh();
-setInterval(refresh, 15000);
+refreshDashboard();
+setInterval(refreshDashboard, 15000);
 </script>
 
 </body>
