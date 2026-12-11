@@ -1,0 +1,34 @@
+{
+  "updated_at": "2026-12-11T13:25:24+00:00",
+  "total_primes": 169108,
+  "lengths": [
+    {
+      "digits": 1,
+      "count": 4
+    },
+    {
+      "digits": 2,
+      "count": 21
+    },
+    {
+      "digits": 3,
+      "count": 143
+    },
+    {
+      "digits": 4,
+      "count": 1061
+    },
+    {
+      "digits": 5,
+      "count": 8363
+    },
+    {
+      "digits": 6,
+      "count": 68906
+    },
+    {
+      "digits": 7,
+      "count": 90610
+    }
+  ]
+}
