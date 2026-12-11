@@ -1,69 +1,83 @@
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prime Search Control</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>Prime Search · Live Dashboard</title>
 <style>
 :root {
   color-scheme: dark;
-  font-family: Arial, sans-serif;
+  font-family: Inter, system-ui, Segoe UI, Arial, sans-serif;
   background: #0b1020;
   color: #e8eefc;
 }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 24px; }
-main { max-width: 1000px; margin: auto; }
-h1 { font-size: 36px; }
-p { color: #9aa9c4; }
+body {
+  margin: 0;
+  padding: 24px;
+  background: radial-gradient(ellipse at top, #1b2b4b, #0b1020 55%);
+}
+main { max-width: 1050px; margin: auto; }
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+h1 { font-size: clamp(28px, 5vw, 42px); margin: 0 0 6px; }
+.muted { color: #9aa9c4; }
 .panel {
   background: #151d32;
   border: 1px solid #293653;
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 20px;
   margin: 16px 0;
+  min-width: 0;
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+  margin-top: 20px;
 }
-.stat {
-  font-size: 25px;
-  font-weight: bold;
+.label { font-size: 13px; color: #9aa9c4; }
+.value {
+  font-size: clamp(21px, 3vw, 30px);
+  font-weight: 750;
   overflow-wrap: anywhere;
+  margin-top: 6px;
 }
-.muted { color: #9aa9c4; font-size: 13px; }
-button, input {
-  padding: 12px;
-  border-radius: 9px;
-  border: 1px solid #42557f;
-  margin: 5px;
-}
-button {
+button, a.button {
+  display: inline-block;
+  border: 1px solid #526da8;
   background: #304b85;
   color: white;
+  padding: 11px 15px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-weight: 700;
   cursor: pointer;
-  font-weight: bold;
-}
-button:hover { filter: brightness(1.2); }
-input {
-  background: #080e1c;
-  color: white;
 }
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  max-height: 360px;
   overflow: auto;
-  max-height: 450px;
   background: #080e1c;
-  padding: 15px;
-  border-radius: 9px;
+  border-radius: 10px;
+  padding: 14px;
 }
 .good { color: #55d6a1; }
 .bad { color: #ff7b86; }
-@media(max-width:650px) {
+.small { font-size: 13px; }
+@media(max-width:700px) {
+  body { padding: 14px; }
+  .grid { grid-template-columns: 1fr 1fr; }
+}
+@media(max-width:430px) {
   .grid { grid-template-columns: 1fr; }
 }
 </style>
@@ -71,203 +85,155 @@ pre {
 
 <body>
 <main>
-<h1>Prime Search Control</h1>
-<p>GitHub Pages dashboard connected to your local C++ engine.</p>
 
-<section class="grid">
-  <div class="panel">
-    <div class="muted">Connection</div>
-    <div class="stat" id="connection">Checking...</div>
+<header class="hero">
+  <div>
+    <h1>Prime Search</h1>
+    <div class="muted">
+      GitHub Actions · C++ engine · saved checkpoint dashboard
+    </div>
   </div>
+
+  <a class="button"
+     href="https://github.com/MILo-code-ui/finding-primes/actions/workflows/prime-search.yml"
+     target="_blank"
+     rel="noopener">
+    Open Actions
+  </a>
+</header>
+
+<section class="grid" aria-live="polite">
+
   <div class="panel">
-    <div class="muted">Search state</div>
-    <div class="stat" id="state">—</div>
+    <div class="label">Dashboard connection</div>
+    <div class="value" id="connection">Loading…</div>
   </div>
+
   <div class="panel">
-    <div class="muted">Saved primes</div>
-    <div class="stat" id="total">—</div>
+    <div class="label">Saved primes</div>
+    <div class="value" id="total">—</div>
   </div>
+
   <div class="panel">
-    <div class="muted">Largest prime digit length</div>
-    <div class="stat" id="largest">—</div>
+    <div class="label">Largest prime · digits</div>
+    <div class="value" id="largestDigits">—</div>
   </div>
+
   <div class="panel">
-    <div class="muted">Candidate digit length</div>
-    <div class="stat" id="candidateDigits">—</div>
+    <div class="label">Next candidate · digits</div>
+    <div class="value" id="candidateDigits">—</div>
   </div>
+
   <div class="panel">
-    <div class="muted">Current candidate</div>
-    <div class="stat" id="candidate">—</div>
+    <div class="label">Next candidate</div>
+    <div class="value" id="candidate">—</div>
   </div>
+
+  <div class="panel">
+    <div class="label">Last data update</div>
+    <div class="value" id="updated" style="font-size:18px">—</div>
+  </div>
+
 </section>
 
 <section class="panel">
-  <h2>Search controls</h2>
-  <button onclick="startSearch()">▶ Start / Resume</button>
-  <button onclick="stopSearch()">Ⅱ Stop and Save</button>
-  <button onclick="refresh()">↻ Refresh</button>
-  <button onclick="showBiggest()">Show Biggest Prime</button>
-  <button onclick="showPrimes()">Show Saved Primes</button>
-  <p id="message">Connecting...</p>
+  <h2>Largest saved prime</h2>
+
+  <pre id="largestPrime">
+Waiting for the first workflow update…
+  </pre>
+
+  <p class="small muted">
+    This page reads prime_status.json, which the workflow
+    regenerates and commits together with prime_database.py
+    and prime_checkpoint.dat. The page refreshes automatically.
+  </p>
+
+  <button id="refresh">Refresh now</button>
+  <span id="message" class="small muted" role="status">
+    Connecting…
+  </span>
 </section>
 
 <section class="panel">
-  <h2>Find primes by digit length</h2>
-  <input id="digits" type="number" min="1" placeholder="Digit length">
-  <button onclick="showLength()">Search</button>
-</section>
+  <h2>How this dashboard works</h2>
 
-<section class="panel">
-  <h2>Output</h2>
-  <pre id="output">Waiting for C++...</pre>
-</section>
-
-<section class="panel">
-  <h2>Connection settings</h2>
-  <p>Local C++ address:</p>
-  <input id="server" value="http://127.0.0.1:8765"
-         style="width:min(100%,400px)">
-  <button onclick="refresh()">Connect</button>
   <p class="muted">
-    This page must be allowed to access your local server by your
-    browser's security rules. GitHub Pages cannot run C++ itself.
+    GitHub Pages serves this page and the latest saved status.
+    It cannot directly start or control the C++ process.
+    Use the Open Actions link to start a run manually;
+    successful runs request the next run automatically.
+  </p>
+
+  <p class="small muted">
+    Each Actions run is temporary and saves a checkpoint
+    before ending. GitHub may delay or limit runs.
+    The current C++ program uses exact trial division,
+    which becomes impractical for very large candidates.
   </p>
 </section>
+
 </main>
 
 <script>
 "use strict";
 
 const $ = id => document.getElementById(id);
+const statusUrl = "./prime_status.json";
 
-function baseURL() {
-  return $("server").value.trim().replace(/\/+$/, "");
-}
-
-async function api(path, method = "GET") {
-  const response = await fetch(baseURL() + path, {
-    method,
-    cache: "no-store"
-  });
-
-  if (!response.ok) {
-    throw new Error("HTTP " + response.status);
-  }
-
-  return response.json();
-}
-
-function message(text, good = true) {
-  $("message").textContent = text;
-  $("message").className = good ? "good" : "bad";
-}
-
-function output(text) {
-  $("output").textContent = text;
+function pretty(value) {
+  return Number(value || 0).toLocaleString();
 }
 
 async function refresh() {
   try {
-    const data = await api("/api/status");
+    const response = await fetch(
+      statusUrl + "?t=" + Date.now(),
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        "Status file not published yet (HTTP " +
+        response.status + ")"
+      );
+    }
+
+    const d = await response.json();
 
     $("connection").textContent = "CONNECTED";
-    $("connection").className = "stat good";
+    $("connection").className = "value good";
 
-    $("state").textContent =
-      data.running ? "RUNNING" : "PAUSED";
+    $("total").textContent = pretty(d.total_primes);
+    $("largestDigits").textContent = pretty(d.largest_digits);
+    $("candidateDigits").textContent = pretty(d.candidate_digits);
 
-    $("state").className =
-      "stat " + (data.running ? "good" : "");
+    $("candidate").textContent = d.candidate || "—";
+    $("updated").textContent = d.updated_at || "—";
 
-    $("total").textContent =
-      Number(data.total_primes).toLocaleString();
+    $("largestPrime").textContent = d.largest_prime
+      ? d.largest_prime + "\n\nDigits: " + d.largest_digits
+      : "No prime has been saved yet.";
 
-    $("largest").textContent =
-      Number(data.largest_digits).toLocaleString();
+    $("message").textContent =
+      "Updated from the latest committed workflow data.";
 
-    $("candidateDigits").textContent =
-      Number(data.candidate_digits).toLocaleString();
-
-    $("candidate").textContent = data.candidate;
-
-    message(
-      data.error || "Connected to the C++ search engine."
-    );
+    $("message").className = "small good";
 
   } catch (error) {
-    $("connection").textContent = "OFFLINE";
-    $("connection").className = "stat bad";
-    $("state").textContent = "—";
-    message(
-      "Cannot connect: " + error.message +
-      ". Start overnight_prime_simulater.exe.",
-      false
-    );
+    $("connection").textContent = "WAITING";
+    $("connection").className = "value bad";
+
+    $("message").textContent = error.message;
+    $("message").className = "small bad";
   }
 }
 
-async function startSearch() {
-  try {
-    const data = await api("/api/start", "POST");
-    message(data.message);
-    await refresh();
-  } catch (error) {
-    message("Could not start: " + error.message, false);
-  }
-}
-
-async function stopSearch() {
-  try {
-    const data = await api("/api/stop", "POST");
-    message(data.message);
-    await refresh();
-  } catch (error) {
-    message("Could not stop: " + error.message, false);
-  }
-}
-
-async function showBiggest() {
-  try {
-    const data = await api("/api/biggest");
-
-    output(
-      data.number === null
-        ? "No saved primes yet."
-        : "Largest saved prime (" + data.digits +
-          " digits):\n\n" + data.number
-    );
-  } catch (error) {
-    message(error.message, false);
-  }
-}
-
-async function showPrimes() {
-  try {
-    const data = await api("/api/primes");
-    output(JSON.stringify(data, null, 2));
-  } catch (error) {
-    message(error.message, false);
-  }
-}
-
-async function showLength() {
-  const digits = Number($("digits").value);
-
-  if (!Number.isSafeInteger(digits) || digits < 1) {
-    message("Enter a valid positive digit length.", false);
-    return;
-  }
-
-  try {
-    const data = await api("/api/length/" + digits);
-    output(JSON.stringify(data, null, 2));
-  } catch (error) {
-    message(error.message, false);
-  }
-}
+$("refresh").addEventListener("click", refresh);
 
 refresh();
-setInterval(refresh, 3000);
+setInterval(refresh, 15000);
 </script>
+
 </body>
 </html>
