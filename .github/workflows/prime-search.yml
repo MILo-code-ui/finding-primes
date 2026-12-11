@@ -33,9 +33,10 @@ jobs:
           g++ -std=c++17 -O2 overnight_prime_simulater.cpp -o prime_search -lgmpxx -lgmp -pthread
 
       - name: Test C++ program
-        run: ./prime_search --self-test
+        run: |
+          ./prime_search --self-test
 
-      - name: Run prime search for 3 minutes
+      - name: Run prime search
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -44,7 +45,10 @@ jobs:
           PID=$!
 
           cleanup() {
-            curl -fsS -X POST http://127.0.0.1:8765/api/stop >/dev/null 2>&1 || true
+            curl -fsS -X POST \
+              http://127.0.0.1:8765/api/stop \
+              >/dev/null 2>&1 || true
+
             kill "$PID" 2>/dev/null || true
             wait "$PID" 2>/dev/null || true
           }
@@ -54,7 +58,9 @@ jobs:
           READY=0
 
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8765/api/status >/dev/null; then
+            if curl -fsS \
+              http://127.0.0.1:8765/api/status \
+              >/dev/null; then
               READY=1
               break
             fi
@@ -70,84 +76,153 @@ jobs:
 
           if [ "$READY" -ne 1 ]; then
             cat prime-search.log
-            echo "C++ server did not become ready within 30 seconds."
+            echo "C++ server did not become ready."
             exit 1
           fi
 
-          curl --fail-with-body -fsS -X POST http://127.0.0.1:8765/api/start
+          curl --fail-with-body -fsS -X POST \
+            http://127.0.0.1:8765/api/start
 
           sleep 180
 
-          curl --fail-with-body -fsS -X POST http://127.0.0.1:8765/api/stop
+          curl --fail-with-body -fsS -X POST \
+            http://127.0.0.1:8765/api/stop
 
           sleep 2
 
           cat prime-search.log
 
-      - name: Generate website status
+      - name: Generate dashboard data from Python database
         run: |
           python3 - <<'PY'
           import datetime
           import json
-          import re
+          import runpy
           from pathlib import Path
 
-          database = Path("prime_database.py")
-          checkpoint = Path("prime_checkpoint.dat")
+          # Load the real database file.
+          database = runpy.run_path("prime_database.py")
 
-          total = 0
-          largest = ""
+          if "primes_by_length" not in database:
+              raise RuntimeError(
+                  "prime_database.py does not contain primes_by_length"
+              )
 
-          if database.exists():
-              with database.open("r", encoding="utf-8") as source:
-                  for line in source:
-                      match = re.fullmatch(r'\s*"([0-9]+)",\s*', line)
+          primes_by_length = database["primes_by_length"]
 
-                      if not match:
-                          continue
+          if not isinstance(primes_by_length, dict):
+              raise TypeError("primes_by_length must be a dictionary")
 
-                      prime = match.group(1)
-                      total += 1
+          lengths = []
+          largest_prime = ""
 
-                      if (len(prime), prime) > (len(largest), largest):
-                          largest = prime
+          for digit_length, primes in sorted(
+              primes_by_length.items(),
+              key=lambda item: int(item[0])
+          ):
+              digit_length = int(digit_length)
+
+              if not isinstance(primes, (list, tuple, set)):
+                  raise TypeError(
+                      f"Database entry {digit_length} must be a list"
+                  )
+
+              count = len(primes)
+
+              lengths.append({
+                  "digits": digit_length,
+                  "count": count
+              })
+
+              for value in primes:
+                  prime = str(value)
+
+                  if not prime.isdigit():
+                      raise ValueError(
+                          f"Invalid prime entry: {prime!r}"
+                      )
+
+                  if len(prime) != digit_length:
+                      raise ValueError(
+                          f"{prime} is in the wrong digit group"
+                      )
+
+                  if (
+                      len(prime) > len(largest_prime)
+                      or (
+                          len(prime) == len(largest_prime)
+                          and prime > largest_prime
+                      )
+                  ):
+                      largest_prime = prime
+
+          total_primes = sum(item["count"] for item in lengths)
+
+          checkpoint_path = Path("prime_checkpoint.dat")
 
           candidate = (
-              checkpoint.read_text(encoding="utf-8").strip()
-              if checkpoint.exists()
+              checkpoint_path.read_text(
+                  encoding="utf-8"
+              ).strip()
+              if checkpoint_path.exists()
               else ""
           )
 
-          status = {
-              "updated_at": datetime.datetime.now(
-                  datetime.timezone.utc
-              ).isoformat(timespec="seconds"),
+          timestamp = datetime.datetime.now(
+              datetime.timezone.utc
+          ).isoformat(timespec="seconds")
 
-              "total_primes": total,
-              "largest_digits": len(largest),
-              "largest_prime": largest or None,
-              "candidate": candidate or None,
-              "candidate_digits": len(candidate) if candidate else 0
+          # Counts for the HTML table.
+          lengths_data = {
+              "updated_at": timestamp,
+              "total_primes": total_primes,
+              "lengths": lengths
           }
 
-          Path("prime_status.json").write_text(
-              json.dumps(status, indent=2) + "\n",
+          # Biggest prime and candidate for the HTML dashboard.
+          status_data = {
+              "updated_at": timestamp,
+              "total_primes": total_primes,
+              "largest_prime": largest_prime or None,
+              "largest_digits": len(largest_prime),
+              "candidate": candidate or None,
+              "candidate_digits": len(candidate)
+          }
+
+          Path("prime_lengths.json").write_text(
+              json.dumps(lengths_data, indent=2) + "\n",
               encoding="utf-8"
           )
 
-          print(json.dumps(status, indent=2))
+          Path("prime_status.json").write_text(
+              json.dumps(status_data, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          print("Dashboard data generated.")
+          print("Total saved primes:", total_primes)
+          print("Largest prime digits:", len(largest_prime))
+          print("Digit groups:", len(lengths))
+          print("Next candidate:", candidate)
           PY
 
-      - name: Save progress and website data
+      - name: Save progress and update GitHub website data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add prime_checkpoint.dat prime_database.py prime_status.json
+          git add \
+            prime_checkpoint.dat \
+            prime_database.py \
+            prime_lengths.json \
+            prime_status.json
 
-          git commit -m "Save prime search progress and refresh dashboard [skip ci]"
-
-          git push
+          if git diff --cached --quiet; then
+            echo "No file changes to commit."
+          else
+            git commit -m "Update prime search and dashboard data"
+            git push
+          fi
 
       - name: Queue the next search
         if: success()
@@ -159,5 +234,5 @@ jobs:
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/prime-search.yml/dispatches \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/prime-search.yml/dispatches" \
             -d '{"ref":"main"}'
