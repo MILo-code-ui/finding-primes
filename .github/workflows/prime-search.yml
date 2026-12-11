@@ -3,11 +3,10 @@ name: Prime Search
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 * * * *"
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: prime-search-main
@@ -21,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
 
       - name: Install GMP
         run: |
@@ -34,41 +35,129 @@ jobs:
       - name: Test C++ program
         run: ./prime_search --self-test
 
-      - name: Run prime search
+      - name: Run prime search for 3 minutes
         shell: bash
         run: |
-          set -e
+          set -Eeuo pipefail
 
           ./prime_search > prime-search.log 2>&1 &
           PID=$!
 
+          cleanup() {
+            curl -fsS -X POST http://127.0.0.1:8765/api/stop >/dev/null 2>&1 || true
+            kill "$PID" 2>/dev/null || true
+            wait "$PID" 2>/dev/null || true
+          }
+
+          trap cleanup EXIT
+
+          READY=0
+
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8765/api/status >/dev/null; then
+              READY=1
               break
             fi
+
+            if ! kill -0 "$PID" 2>/dev/null; then
+              cat prime-search.log
+              echo "C++ server exited before becoming ready."
+              exit 1
+            fi
+
             sleep 1
           done
 
-          curl -fsS -X POST http://127.0.0.1:8765/api/start
-          sleep 180
-          curl -fsS -X POST http://127.0.0.1:8765/api/stop
+          if [ "$READY" -ne 1 ]; then
+            cat prime-search.log
+            echo "C++ server did not become ready within 30 seconds."
+            exit 1
+          fi
 
-          sleep 5
-          kill "$PID" 2>/dev/null || true
-          wait "$PID" 2>/dev/null || true
+          curl --fail-with-body -fsS -X POST http://127.0.0.1:8765/api/start
+
+          sleep 180
+
+          curl --fail-with-body -fsS -X POST http://127.0.0.1:8765/api/stop
+
+          sleep 2
 
           cat prime-search.log
 
-      - name: Save progress to GitHub
+      - name: Generate website status
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import re
+          from pathlib import Path
+
+          database = Path("prime_database.py")
+          checkpoint = Path("prime_checkpoint.dat")
+
+          total = 0
+          largest = ""
+
+          if database.exists():
+              with database.open("r", encoding="utf-8") as source:
+                  for line in source:
+                      match = re.fullmatch(r'\s*"([0-9]+)",\s*', line)
+
+                      if not match:
+                          continue
+
+                      prime = match.group(1)
+                      total += 1
+
+                      if (len(prime), prime) > (len(largest), largest):
+                          largest = prime
+
+          candidate = (
+              checkpoint.read_text(encoding="utf-8").strip()
+              if checkpoint.exists()
+              else ""
+          )
+
+          status = {
+              "updated_at": datetime.datetime.now(
+                  datetime.timezone.utc
+              ).isoformat(timespec="seconds"),
+
+              "total_primes": total,
+              "largest_digits": len(largest),
+              "largest_prime": largest or None,
+              "candidate": candidate or None,
+              "candidate_digits": len(candidate) if candidate else 0
+          }
+
+          Path("prime_status.json").write_text(
+              json.dumps(status, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          print(json.dumps(status, indent=2))
+          PY
+
+      - name: Save progress and website data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add prime_checkpoint.dat prime_database.py
+          git add prime_checkpoint.dat prime_database.py prime_status.json
 
-          if git diff --cached --quiet; then
-            echo "No changes to save."
-          else
-            git commit -m "Save prime search progress [skip ci]"
-            git push
-          fi
+          git commit -m "Save prime search progress and refresh dashboard [skip ci]"
+
+          git push
+
+      - name: Queue the next search
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl --fail-with-body -L \
+            -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/prime-search.yml/dispatches \
+            -d '{"ref":"main"}'
