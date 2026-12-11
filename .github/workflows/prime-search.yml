@@ -1,0 +1,74 @@
+
+name: Prime Search
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prime-search-main
+  cancel-in-progress: false
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GMP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ libgmp-dev
+
+      - name: Compile C++
+        run: |
+          g++ -std=c++17 -O2 overnight_prime_simulater.cpp -o prime_search -lgmpxx -lgmp -pthread
+
+      - name: Test C++ program
+        run: ./prime_search --self-test
+
+      - name: Run prime search
+        shell: bash
+        run: |
+          set -e
+
+          ./prime_search > prime-search.log 2>&1 &
+          PID=$!
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/api/status >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS -X POST http://127.0.0.1:8765/api/start
+          sleep 180
+          curl -fsS -X POST http://127.0.0.1:8765/api/stop
+
+          sleep 5
+          kill "$PID" 2>/dev/null || true
+          wait "$PID" 2>/dev/null || true
+
+          cat prime-search.log
+
+      - name: Save progress to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add prime_checkpoint.dat prime_database.py
+
+          if git diff --cached --quiet; then
+            echo "No changes to save."
+          else
+            git commit -m "Save prime search progress [skip ci]"
+            git push
+          fi
