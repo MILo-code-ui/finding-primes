@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-11T15:22:21+00:00",
-  "total_primes": 421970,
+  "updated_at": "2026-12-11T15:25:49+00:00",
+  "total_primes": 428796,
   "lengths": [
     {
       "digits": 1,
@@ -28,7 +28,7 @@
     },
     {
       "digits": 7,
-      "count": 343472
+      "count": 350298
     }
   ]
 }
