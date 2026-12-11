@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-11T15:29:19+00:00",
-  "total_primes": 435354,
-  "largest_prime": "6351379",
+  "updated_at": "2026-12-11T15:32:47+00:00",
+  "total_primes": 442003,
+  "largest_prime": "6456529",
   "largest_digits": 7,
-  "candidate": "6351381",
+  "candidate": "6456531",
   "candidate_digits": 7
 }
